@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ATS Scanner — free resume checker</title>
+<style>
+  :root{
+    --ink:#141B2E;
+    --ink-2:#1B2440;
+    --paper:#F3EFE4;
+    --paper-line:#D9D2BC;
+    --amber:#F2A93B;
+    --amber-dim:#8A621F;
+    --red:#E5615F;
+    --red-dim:#3A1A1A;
+    --green:#4FBE84;
+    --green-dim:#173A29;
+    --text:#ECE8DD;
+    --muted:#9AA0B9;
+    --line:rgba(236,232,221,0.14);
+    --mono:"Courier New", Courier, monospace;
+    --sans:-apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--ink);
+    color:var(--text);
+    font-family:var(--sans);
+    min-height:100vh;
+    padding:40px 24px 80px;
+  }
+  .wrap{max-width:1100px;margin:0 auto;}
+
+  .masthead{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom:2px solid var(--amber);
+    padding-bottom:18px;
+    margin-bottom:36px;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .masthead h1{
+    font-family:var(--mono);
+    font-size:30px;
+    letter-spacing:0.5px;
+    margin:0;
+    font-weight:700;
+  }
+  .masthead h1 span{color:var(--amber);}
+  .masthead .tag{
+    font-size:13px;
+    color:var(--muted);
+    font-family:var(--mono);
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+  }
+  .masthead .badge{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--green);
+    border:1px solid var(--green);
+    padding:4px 10px;
+    letter-spacing:1px;
+    border-radius:2px;
+  }
+
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:32px;
+    align-items:start;
+  }
+  @media (max-width:860px){
+    .grid{grid-template-columns:1fr;}
+  }
+
+  .panel-label{
+    font-family:var(--mono);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--muted);
+    margin:0 0 8px;
+    display:flex;
+    justify-content:space-between;
+  }
+  .panel-label small{color:var(--muted);text-transform:none;letter-spacing:0;}
+
+  .scan-frame{
+    position:relative;
+    overflow:hidden;
+    border:1px solid var(--line);
+    border-radius:3px;
+    background:var(--ink-2);
+  }
+  textarea{
+    width:100%;
+    min-height:200px;
+    resize:vertical;
+    background:transparent;
+    border:none;
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:13px;
+    line-height:1.55;
+    padding:16px;
+    outline:none;
+  }
+  textarea::placeholder{color:#5A6180;}
+
+  .scan-frame.scanning::after{
+    content:"";
+    position:absolute;
+    left:0;right:0;top:0;
+    height:3px;
+    background:linear-gradient(90deg, transparent, var(--amber), transparent);
+    box-shadow:0 0 12px 2px var(--amber);
+    animation:sweep 1.6s linear infinite;
+  }
+  @keyframes sweep{
+    0%{top:0;}
+    100%{top:100%;}
+  }
+
+  .jd-block{margin-top:22px;}
+
+  .btn-row{
+    margin-top:22px;
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  button.scan-btn{
+    font-family:var(--mono);
+    font-size:14px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    background:var(--amber);
+    color:#2B1C05;
+    border:none;
+    padding:13px 26px;
+    border-radius:2px;
+    cursor:pointer;
+    font-weight:700;
+  }
+  button.scan-btn:disabled{
+    background:#6b6448;
+    color:#292929;
+    cursor:not-allowed;
+  }
+  button.scan-btn:not(:disabled):hover{background:#FFC059;}
+  .err-msg{color:var(--red);font-size:13px;font-family:var(--mono);}
+
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5;}
+
+  /* RESULTS */
+  .results-shell{
+    border:1px solid var(--line);
+    border-radius:3px;
+    background:var(--ink-2);
+    min-height:340px;
+    padding:26px;
+    position:relative;
+  }
+  .empty-state{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    min-height:290px;
+    color:var(--muted);
+    font-family:var(--mono);
+    font-size:13px;
+    text-align:center;
+    gap:10px;
+  }
+  .empty-state .glyph{font-size:34px;color:var(--muted);opacity:0.5;}
+
+  .score-row{
+    display:flex;
+    align-items:center;
+    gap:24px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px;
+    margin-bottom:20px;
+  }
+  .score-num{
+    font-family:var(--mono);
+    font-size:56px;
+    font-weight:700;
+    line-height:1;
+  }
+  .score-num sub{font-size:20px;color:var(--muted);}
+  .score-meta{flex:1;}
+  .score-verdict{
+    font-family:var(--mono);
+    font-size:13px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    margin-bottom:6px;
+  }
+  .score-sub{font-size:13px;color:var(--muted);line-height:1.5;}
+
+  .cat-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+    margin-bottom:22px;
+  }
+  @media (max-width:520px){.cat-grid{grid-template-columns:1fr;}}
+
+  .cat-card{
+    border:1px solid var(--line);
+    border-radius:3px;
+    padding:12px 14px;
+    position:relative;
+  }
+  .cat-name{font-size:13px;font-weight:600;margin-bottom:4px;}
+  .cat-note{font-size:12px;color:var(--muted);line-height:1.45;}
+  .stamp{
+    position:absolute;
+    top:10px;
+    right:10px;
+    font-family:var(--mono);
+    font-size:10px;
+    font-weight:700;
+    letter-spacing:1px;
+    padding:3px 7px;
+    border:2px solid currentColor;
+    border-radius:3px;
+    transform:rotate(-8deg);
+  }
+  .stamp.good{color:var(--green);}
+  .stamp.warn{color:var(--amber);}
+  .stamp.bad{color:var(--red);}
+
+  .section-title{
+    font-family:var(--mono);
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--muted);
+    margin:22px 0 10px;
+  }
+  .chip-row{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{
+    font-family:var(--mono);
+    font-size:12px;
+    padding:5px 10px;
+    border:1px solid var(--red);
+    color:var(--red);
+    border-radius:2px;
+  }
+  ul.fix-list{margin:0;padding-left:18px;}
+  ul.fix-list li{font-size:13px;line-height:1.6;margin-bottom:6px;color:var(--text);}
+  ul.fix-list li::marker{color:var(--amber);}
+
+  .strength-list{margin:0;padding-left:18px;}
+  .strength-list li{font-size:13px;line-height:1.6;margin-bottom:6px;color:var(--text);}
+  .strength-list li::marker{color:var(--green);}
+
+  .footer-note{
+    margin-top:40px;
+    font-size:11px;
+    color:var(--muted);
+    text-align:center;
+    font-family:var(--mono);
+    letter-spacing:0.5px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <h1>ATS <span>SCANNER</span></h1>
+      <div class="tag">Free resume &amp; ATS compatibility check</div>
+    </div>
+    <div class="badge">● READS LIKE A MACHINE</div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <p class="panel-label">Resume text <small>paste the plain text of your resume</small></p>
+      <div class="scan-frame" id="resumeFrame">
+        <textarea id="resumeInput" placeholder="Paste your resume text here. Copy straight from your Word doc or PDF — formatting isn't needed, just the words."></textarea>
+      </div>
+
+      <div class="jd-block">
+        <p class="panel-label">Target job description <small>optional — improves keyword match scoring</small></p>
+        <div class="scan-frame" id="jdFrame">
+          <textarea id="jdInput" placeholder="Paste the job description you're applying to. Leave blank for a general ATS health check."></textarea>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="scan-btn" id="scanBtn">Run scan</button>
+        <span class="err-msg" id="errMsg"></span>
+      </div>
+      <p class="hint">This runs a live analysis — nothing is stored. Works best with 150+ words of resume text.</p>
+    </div>
+
+    <div>
+      <p class="panel-label">Scan results <small id="resultsMeta"></small></p>
+      <div class="results-shell" id="resultsShell">
+        <div class="empty-state" id="emptyState">
+          <div class="glyph">▭</div>
+          <div>No scan yet.<br/>Paste your resume and run a scan to see your ATS score.</div>
+        </div>
+        <div id="resultsBody" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-note">ATS SCANNER — AI-GENERATED ANALYSIS, USE AS DIRECTIONAL GUIDANCE, NOT A GUARANTEE OF ATS OUTCOME</div>
+</div>
+
+<script>
+const resumeFrame = document.getElementById('resumeFrame');
+const resumeInput = document.getElementById('resumeInput');
+const jdInput = document.getElementById('jdInput');
+const scanBtn = document.getElementById('scanBtn');
+const errMsg = document.getElementById('errMsg');
+const emptyState = document.getElementById('emptyState');
+const resultsBody = document.getElementById('resultsBody');
+const resultsMeta = document.getElementById('resultsMeta');
+
+function verdictColor(score){
+  if(score >= 80) return {c:'good', label:'strong match', color:'var(--green)'};
+  if(score >= 55) return {c:'warn', label:'needs work', color:'var(--amber)'};
+  return {c:'bad', label:'high risk', color:'var(--red)'};
+}
+
+function animateScore(el, target){
+  let cur = 0;
+  const step = Math.max(1, Math.round(target/30));
+  const t = setInterval(()=>{
+    cur += step;
+    if(cur >= target){ cur = target; clearInterval(t); }
+    el.textContent = cur;
+  }, 18);
+}
+
+function renderResults(data){
+  const v = verdictColor(data.overall_score);
+  let html = '';
+
+  html += '<div class="score-row">';
+  html += '<div class="score-num" id="scoreNum" style="color:'+v.color+'">0<sub>/100</sub></div>';
+  html += '<div class="score-meta">';
+  html += '<div class="score-verdict" style="color:'+v.color+'">'+v.label+'</div>';
+  html += '<div class="score-sub">'+escapeHtml(data.summary || '')+'</div>';
+  html += '</div></div>';
+
+  if(data.categories && data.categories.length){
+    html += '<div class="cat-grid">';
+    data.categories.forEach(cat=>{
+      const stampClass = cat.status === 'good' ? 'good' : (cat.status === 'warning' ? 'warn' : 'bad');
+      const stampLabel = cat.status === 'good' ? 'PASS' : (cat.status === 'warning' ? 'REVIEW' : 'FIX');
+      html += '<div class="cat-card">';
+      html += '<div class="stamp '+stampClass+'">'+stampLabel+'</div>';
+      html += '<div class="cat-name">'+escapeHtml(cat.name)+'</div>';
+      html += '<div class="cat-note">'+escapeHtml(cat.notes || '')+'</div>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  if(data.missing_keywords && data.missing_keywords.length){
+    html += '<div class="section-title">Missing keywords</div>';
+    html += '<div class="chip-row">';
+    data.missing_keywords.forEach(k=>{
+      html += '<span class="chip">'+escapeHtml(k)+'</span>';
+    });
+    html += '</div>';
+  }
+
+  if(data.strengths && data.strengths.length){
+    html += '<div class="section-title">Working in your favor</div>';
+    html += '<ul class="strength-list">';
+    data.strengths.forEach(s=>{ html += '<li>'+escapeHtml(s)+'</li>'; });
+    html += '</ul>';
+  }
+
+  if(data.top_fixes && data.top_fixes.length){
+    html += '<div class="section-title">Top fixes, in order</div>';
+    html += '<ul class="fix-list">';
+    data.top_fixes.forEach(f=>{ html += '<li>'+escapeHtml(f)+'</li>'; });
+    html += '</ul>';
+  }
+
+  resultsBody.innerHTML = html;
+  emptyState.style.display = 'none';
+  resultsBody.style.display = 'block';
+  const scoreNumEl = document.getElementById('scoreNum');
+  animateScore(scoreNumEl, data.overall_score);
+}
+
+function escapeHtml(str){
+  return String(str)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
+
+function buildPrompt(resumeText, jdText){
+  const jdBlock = jdText && jdText.trim().length > 0
+    ? "TARGET JOB DESCRIPTION:\n" + jdText.trim()
+    : "No job description was provided — evaluate general ATS health and keyword strength for the candidate's apparent field instead of matching to a specific JD.";
+
+  return "You are an ATS (Applicant Tracking System) resume auditor. Analyze the resume text below the way an ATS parser and a strict recruiter screener would. Be specific and honest, not generic.\n\n" +
+    "RESUME TEXT:\n" + resumeText.trim() + "\n\n" + jdBlock + "\n\n" +
+    "Return ONLY valid JSON, no markdown fences, no preamble, matching exactly this shape:\n" +
+    "{\n" +
+    '  "overall_score": <integer 0-100>,\n' +
+    '  "summary": "<one sentence overall verdict>",\n' +
+    '  "categories": [\n' +
+    '    {"name":"Keyword Match","status":"good|warning|poor","notes":"<short specific note>"},\n' +
+    '    {"name":"Formatting & Parseability","status":"good|warning|poor","notes":"<short specific note>"},\n' +
+    '    {"name":"Section Structure","status":"good|warning|poor","notes":"<short specific note>"},\n' +
+    '    {"name":"Impact & Metrics","status":"good|warning|poor","notes":"<short specific note>"}\n' +
+    '  ],\n' +
+    '  "missing_keywords": ["<up to 8 important terms missing or underused>"],\n' +
+    '  "strengths": ["<up to 3 genuine strengths, specific to this resume>"],\n' +
+    '  "top_fixes": ["<up to 5 concrete, prioritized fixes, most important first>"]\n' +
+    "}\n\n" +
+    "Judge formatting/parseability from the text structure itself (odd characters, run-on lines, missing section headers, inconsistent dates). Judge impact from whether bullets use quantified outcomes vs vague duties. Be concise in every note field — one short sentence each.";
+}
+
+async function runScan(){
+  const resumeText = resumeInput.value;
+  const jdText = jdInput.value;
+  errMsg.textContent = '';
+
+  if(!resumeText || resumeText.trim().split(/\s+/).length < 30){
+    errMsg.textContent = 'Paste at least a few sentences of resume text first.';
+    return;
+  }
+
+  scanBtn.disabled = true;
+  scanBtn.textContent = 'Scanning…';
+  resumeFrame.classList.add('scanning');
+  resultsMeta.textContent = 'analyzing…';
+
+  try{
+    const response = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        messages: [
+          { role: "user", content: buildPrompt(resumeText, jdText) }
+        ]
+      })
+    });
+
+    if(!response.ok){
+      throw new Error("Request failed (" + response.status + ")");
+    }
+
+    const data = await response.json();
+    const textBlock = (data.content || []).find(b => b.type === 'text');
+    if(!textBlock){ throw new Error("No response text returned."); }
+
+    let clean = textBlock.text.trim();
+    clean = clean.replace(/^```json/i, '').replace(/^```/, '').replace(/```$/, '').trim();
+
+    let parsed;
+    try{
+      parsed = JSON.parse(clean);
+    }catch(e){
+      throw new Error("Couldn't parse the analysis. Try running the scan again.");
+    }
+
+    if(typeof parsed.overall_score !== 'number'){
+      throw new Error("Analysis came back incomplete. Try again.");
+    }
+
+    resultsMeta.textContent = jdText.trim() ? 'matched against job description' : 'general ATS check';
+    renderResults(parsed);
+
+  }catch(err){
+    errMsg.textContent = err.message || 'Something went wrong. Try again.';
+  }finally{
+    scanBtn.disabled = false;
+    scanBtn.textContent = 'Run scan';
+    resumeFrame.classList.remove('scanning');
+  }
+}
+
+scanBtn.addEventListener('click', runScan);
+</script>
+</body>
+</html>
